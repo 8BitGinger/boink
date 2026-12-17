@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1b1440"/>
+  <polygon points="61.0,32.0 54.3,39.3 55.5,49.0 45.8,51.0 41.0,59.6 32.0,55.5 23.0,59.6 18.2,51.0 8.5,49.0 9.7,39.3 3.0,32.0 9.7,24.7 8.5,15.0 18.2,13.0 23.0,4.4 32.0,8.5 41.0,4.4 45.8,13.0 55.5,15.0 54.3,24.7" fill="#ff5d8f" stroke="#0d0826" stroke-width="3" stroke-linejoin="round"/>
+  <text x="34" y="34" font-family="system-ui,'Segoe UI',Arial,sans-serif" font-weight="900" font-size="34"
+        text-anchor="middle" dominant-baseline="central" fill="#0d0826">B</text>
+  <text x="32" y="32" font-family="system-ui,'Segoe UI',Arial,sans-serif" font-weight="900" font-size="34"
+        text-anchor="middle" dominant-baseline="central" fill="#ffd23f" stroke="#0d0826" stroke-width="2" paint-order="stroke">B</text>
+</svg>

@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOINK! Logo GIF Maker</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1b1440">
+<style>
+/* ============================================================
+   1. THEME
+   Every color lives here. Change these to re-skin the whole app.
+   ============================================================ */
+:root{
+  --bg:#1b1440; --panel:#2a2060; --ink:#fff8e7; --muted:#b9b0e8;
+  --pop:#ff5d8f; --zap:#ffd23f; --mint:#3ef2b5; --line:#0d0826;
+}
+
+/* ============================================================
+   2. LAYOUT AND CHUNKY "TOY" STYLING
+   Thick outlines plus hard drop shadows give the arcade feel.
+   ============================================================ */
+*{box-sizing:border-box;margin:0}
+body{
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;
+  color:var(--ink); min-height:100vh; padding:24px 16px 48px;
+  background:radial-gradient(#ffffff14 2px,transparent 2px) 0 0/26px 26px,var(--bg);
+}
+main{max-width:980px;margin:auto}
+header{text-align:center;margin-bottom:24px}
+h1{font-size:clamp(3rem,11vw,6rem);line-height:1;letter-spacing:2px;color:var(--zap);
+   text-shadow:4px 4px 0 var(--pop),8px 8px 0 var(--line)}
+h1 span{display:inline-block;animation:hop 1.6s ease-in-out infinite;animation-delay:calc(var(--i)*.09s)}
+@keyframes hop{0%,60%,100%{transform:none}30%{transform:translateY(-14px) rotate(-4deg)}}
+header p{color:var(--muted);margin-top:14px;font-weight:700}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:4px solid var(--line);border-radius:24px;
+       box-shadow:8px 8px 0 var(--line);padding:18px}
+h2{font-size:.85rem;text-transform:uppercase;letter-spacing:2px;color:var(--mint);margin-bottom:10px}
+
+/* Checkerboard shows where the GIF will be transparent */
+.stage{position:relative;aspect-ratio:1;border:4px solid var(--line);border-radius:18px;overflow:hidden;
+  background:repeating-conic-gradient(#d9d6ea 0 25%,#fff 0 50%) 0 0/28px 28px}
+.stage canvas{width:100%;height:100%;display:block}
+.stage.drag{outline:6px dashed var(--pop);outline-offset:-12px}
+
+button,.file{font:inherit;font-weight:800;color:var(--line);background:var(--zap);cursor:pointer;
+  border:3px solid var(--line);border-radius:14px;box-shadow:0 5px 0 var(--line);padding:10px 16px;text-align:center}
+button:active,.file:active{transform:translateY(5px);box-shadow:none}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible,.file:focus-within{outline:3px solid var(--mint);outline-offset:3px}
+.row{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap}
+.row>*{flex:1}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+
+.fx{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.fx button{background:var(--ink);padding:6px;font-size:.8rem}
+.fx button canvas{width:100%;aspect-ratio:1;display:block}
+.fx button[aria-pressed="true"]{background:var(--mint);transform:translateY(3px) rotate(-3deg);box-shadow:0 2px 0 var(--line)}
+
+label{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:10px;margin:10px 0;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--pop)}
+select,input[type=color]{font:inherit;border:3px solid var(--line);border-radius:10px;padding:4px;background:var(--ink)}
+input[type=color]{height:40px;width:70px}
+
+#go{width:100%;font-size:1.4rem;background:var(--pop);margin-top:8px}
+progress{width:100%;height:12px;margin-top:14px;accent-color:var(--mint)}
+#status{min-height:1.4em;margin-top:8px;color:var(--muted);font-weight:700;text-align:center}
+#result{text-align:center}
+#result img{max-width:200px;margin:12px auto;display:block;border-radius:12px}
+#result a{color:var(--zap);font-weight:800}
+footer{text-align:center;margin-top:32px;color:var(--muted);font-size:.9rem}
+
+@media(prefers-reduced-motion:reduce){h1 span{animation:none}}
+</style>
+</head>
+<body>
+<!-- ============================================================
+     3. MARKUP
+     Left panel: preview and file loading. Right panel: controls.
+     ============================================================ -->
+<main>
+  <header>
+    <h1 aria-label="BOINK!"><span style="--i:0">B</span><span style="--i:1">O</span><span style="--i:2">I</span><span style="--i:3">N</span><span style="--i:4">K</span><span style="--i:5">!</span></h1>
+    <p>Drop in a logo. Make it misbehave. Take home a GIF.</p>
+  </header>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>1. Your logo</h2>
+      <div class="stage" id="stage"><canvas id="preview" width="480" height="480" aria-label="Animation preview"></canvas></div>
+      <div class="row">
+        <label class="file" style="display:block;margin:0">Choose image
+          <input type="file" id="file" accept="image/png,image/webp,image/svg+xml,image/jpeg">
+        </label>
+        <button id="play" type="button">Pause</button>
+      </div>
+      <p id="name" style="color:var(--muted);margin-top:10px;text-align:center">Showing the demo logo. Drag a file onto the preview.</p>
+    </section>
+
+    <section class="panel">
+      <h2>2. Pick moves (stack them!)</h2>
+      <div class="fx" id="fx"></div>
+
+      <h2>3. Tune it</h2>
+      <label>Loop time <input type="range" id="duration" min="0.6" max="3" step="0.2" value="1.4"></label>
+      <label>Oomph <input type="range" id="power" min="0.2" max="1.5" step="0.1" value="1"></label>
+      <label>GIF size
+        <select id="size"><option value="240">240 px (tiny file)</option><option value="360" selected>360 px</option><option value="480">480 px</option></select>
+      </label>
+      <label>See-through <input type="checkbox" id="clear" checked style="width:24px;height:24px;accent-color:var(--pop)"></label>
+      <label>Backdrop <input type="color" id="bg" value="#ffffff" disabled></label>
+
+      <button id="go" type="button">MAKE MY GIF</button>
+      <progress id="bar" value="0" max="1" hidden></progress>
+      <p id="status" role="status"></p>
+      <div id="result"></div>
+    </section>
+  </div>
+  <footer>Runs entirely in your browser. Your image is never uploaded. Built by 8BitGinger.</footer>
+</main>
+
+<script type="module">
+/* ============================================================
+   4. SETUP
+   gifenc is a tiny, fast GIF encoder. It is imported only when
+   you export, so the page loads quickly and the preview works
+   even if the CDN is slow.
+   ============================================================ */
+const ENCODER_URL = "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm";
+const DELAY = 40;                       // ms per frame (25 fps). GIF timing works in 10 ms steps.
+const TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+
+/* ============================================================
+   5. THE EFFECTS
+   Each effect takes t (0 to 1, progress through the loop) and
+   k (the "Oomph" slider) and returns how to transform the logo.
+   x/y = offset as a fraction of the frame, r = rotation,
+   sx/sy = scale. Every effect ends where it starts, so loops
+   are seamless. ADD A NEW MOVE BY ADDING ONE LINE HERE.
+   ============================================================ */
+const EFFECTS = {
+  Bounce: (t,k) => { const h = Math.sin(Math.PI*t), squash = Math.max(0, 1-h*4)*.18*k;
+                     return { y:(.07-h*.22)*k, sx:1+squash, sy:1-squash }; },
+  Spin:   (t)   => ({ r: TAU*t }),
+  Flip:   (t)   => ({ sx: Math.cos(TAU*t) }),
+  Pulse:  (t,k) => { const s = 1 + Math.sin(TAU*t)*.14*k; return { sx:s, sy:s }; },
+  Wobble: (t,k) => ({ sx:1+Math.sin(TAU*2*t)*.14*k, sy:1-Math.sin(TAU*2*t)*.14*k }),
+  Shake:  (t,k) => ({ x:Math.sin(TAU*6*t)*.035*k, r:Math.sin(TAU*4*t)*.05*k }),
+  Swing:  (t,k) => ({ r:Math.sin(TAU*t)*.45*k }),
+  Float:  (t,k) => ({ x:Math.sin(TAU*t)*.06*k, y:Math.sin(TAU*2*t)*.05*k })
+};
+
+/* ============================================================
+   6. APP STATE
+   One object holds everything the renderer needs.
+   ============================================================ */
+const state = { logo: demoLogo(), active: new Set(["Bounce"]), playing: true, fit: 1, busy: false };
+
+// Draws a placeholder so the app is fun before anyone uploads.
+function demoLogo(){
+  const c = document.createElement("canvas"); c.width = c.height = 400;
+  const g = c.getContext("2d");
+  g.lineWidth = 18; g.strokeStyle = "#0d0826"; g.fillStyle = "#ff5d8f";
+  g.beginPath();
+  for (let i=0;i<20;i++){ const a = i*Math.PI/10, rad = i%2 ? 150 : 188; g.lineTo(200+Math.cos(a)*rad, 200+Math.sin(a)*rad); }
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = "#ffd23f"; g.font = "900 90px system-ui,sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.strokeText("LOGO",200,205); g.fillText("LOGO",200,205);
+  return c;
+}
+
+/* ============================================================
+   7. TRANSFORM MATH
+   Stacked effects are combined: moves and rotations add,
+   scales multiply.
+   ============================================================ */
+function pose(t, names, power){
+  const p = { x:0, y:0, r:0, sx:1, sy:1 };
+  for (const n of names){
+    const e = EFFECTS[n](t, power);
+    p.x += e.x ?? 0; p.y += e.y ?? 0; p.r += e.r ?? 0;
+    p.sx *= e.sx ?? 1; p.sy *= e.sy ?? 1;
+  }
+  return p;
+}
+
+/* Auto-fit: find the furthest any corner travels during the whole
+   loop, then shrink the logo just enough that nothing is clipped. */
+function fitScale(logo, names, power){
+  const long = Math.max(logo.width, logo.height);
+  const hw = logo.width/long/2, hh = logo.height/long/2;
+  let best = .7;
+  for (let i=0;i<60;i++){
+    const p = pose(i/60, names, power), cos = Math.cos(p.r), sin = Math.sin(p.r);
+    for (const [cx,cy] of [[hw,hh],[-hw,hh]]){
+      const x = cx*p.sx, y = cy*p.sy;
+      const ex = Math.abs(x*cos - y*sin), ey = Math.abs(x*sin + y*cos);
+      if (ex) best = Math.min(best, (.48-Math.abs(p.x))/ex);
+      if (ey) best = Math.min(best, (.48-Math.abs(p.y))/ey);
+    }
+  }
+  return best;
+}
+
+/* ============================================================
+   8. RENDERER
+   One function draws a frame. The preview, the move buttons and
+   the exporter all use it, so what you see is what you get.
+   ============================================================ */
+function draw(ctx, t, names, fit, bg){
+  const S = ctx.canvas.width, { logo } = state;
+  const p = pose(t, names, +$("power").value);
+  const base = fit * S / Math.max(logo.width, logo.height);
+  const w = logo.width*base, h = logo.height*base;
+
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,S,S);
+  if (bg){ ctx.fillStyle = bg; ctx.fillRect(0,0,S,S); }
+  ctx.translate(S/2 + p.x*S, S/2 + p.y*S);
+  ctx.rotate(p.r);
+  ctx.scale(p.sx, p.sy);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(logo, -w/2, -h/2, w, h);
+}
+
+const frameCount = () => Math.round(+$("duration").value * 1000 / DELAY);
+const background = () => $("clear").checked ? null : $("bg").value;
+function refit(){
+  state.fit = fitScale(state.logo, state.active, +$("power").value);
+  for (const c of cards) c.fit = fitScale(state.logo, [c.name], +$("power").value);
+}
+
+/* ============================================================
+   9. MOVE BUTTONS
+   Built from EFFECTS, each with its own live mini preview.
+   ============================================================ */
+const cards = Object.keys(EFFECTS).map(name => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("aria-pressed", state.active.has(name));
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = 96;
+  btn.append(canvas, name);
+  btn.onclick = () => {
+    state.active.has(name) ? state.active.delete(name) : state.active.add(name);
+    btn.setAttribute("aria-pressed", state.active.has(name));
+    refit();
+  };
+  $("fx").append(btn);
+  return { name, ctx: canvas.getContext("2d"), fit: 1 };
+});
+
+/* ============================================================
+   10. PREVIEW LOOP
+   Redraws only when the visible frame changes (25 fps), and the
+   browser pauses it automatically in background tabs.
+   ============================================================ */
+const view = $("preview").getContext("2d");
+let clock = 0, last = 0, shown = "";
+function tick(now){
+  if (state.playing) clock += Math.min(now - (last || now), 100);
+  last = now;
+  const n = frameCount(), i = Math.floor(clock/DELAY) % n;
+  const key = [i, n, [...state.active], $("power").value, background(), state.fit].join();
+  if (key !== shown){
+    shown = key;
+    draw(view, i/n, state.active, state.fit, background());
+    for (const c of cards) draw(c.ctx, i/n, [c.name], c.fit, null);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ============================================================
+   11. LOADING AN IMAGE
+   Works from the file picker, drag-and-drop or paste.
+   Big images are downscaled once to keep drawing fast.
+   ============================================================ */
+async function load(file){
+  if (!file?.type.startsWith("image/")) return say("That isn't an image. Try a PNG.");
+  const url = URL.createObjectURL(file);
+  try{
+    const img = new Image(); img.src = url; await img.decode();
+    const w = img.naturalWidth || 800, h = img.naturalHeight || 800;
+    const k = Math.min(1, 800/Math.max(w,h));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w*k)); c.height = Math.max(1, Math.round(h*k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    state.logo = c; shown = ""; refit();
+    $("name").textContent = "Loaded " + file.name;
+    say("");
+  }catch{ say("Couldn't read that image. Try another file."); }
+  finally{ URL.revokeObjectURL(url); }
+}
+const say = msg => $("status").textContent = msg;
+
+$("file").onchange = e => load(e.target.files[0]);
+addEventListener("paste", e => { const f = e.clipboardData.files[0]; if (f) load(f); });
+addEventListener("dragover", e => { e.preventDefault(); $("stage").classList.add("drag"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("stage").classList.remove("drag"); });
+addEventListener("drop", e => { e.preventDefault(); $("stage").classList.remove("drag"); load(e.dataTransfer.files[0]); });
+
+/* ============================================================
+   12. CONTROLS
+   ============================================================ */
+$("power").oninput = refit;
+$("clear").onchange = e => $("bg").disabled = e.target.checked;
+function setPlaying(on){ state.playing = on; $("play").textContent = on ? "Pause" : "Play"; }
+$("play").onclick = () => setPlaying(!state.playing);
+
+/* ============================================================
+   13. GIF EXPORT
+   a) Render every frame to an off-screen canvas.
+   b) Build ONE shared 255-color palette from sample frames,
+      which avoids color flicker and keeps files smaller.
+   c) Keep slot 255 for transparency (GIF alpha is on/off).
+   d) Yield between frames so the page never freezes.
+   ============================================================ */
+let lastUrl;
+async function exportGif(){
+  if (state.busy) return;
+  if (!state.active.size) return say("Pick at least one move first.");
+  state.busy = true; $("go").disabled = true; $("bar").hidden = false; $("bar").value = 0;
+  say("Squishing pixels...");
+  try{
+    const { GIFEncoder, quantize, applyPalette } = await import(ENCODER_URL);
+
+    // Snapshot settings so changes mid-export can't corrupt the GIF
+    const S = +$("size").value, n = frameCount(), bg = background();
+    const names = [...state.active], fit = state.fit;
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = S;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const frame = i => { draw(ctx, i/n, names, fit, bg); return ctx.getImageData(0,0,S,S).data; };
+
+    // Palette from up to 8 frames, opaque pixels only
+    const sample = [];
+    for (let i=0;i<n;i+=Math.ceil(n/8)){
+      const d = frame(i);
+      for (let j=0;j<d.length;j+=16) if (d[j+3] > 127) sample.push(d[j], d[j+1], d[j+2], 255);
+    }
+    const palette = quantize(new Uint8Array(sample), 255, { format: "rgb565" });
+    while (palette.length < 256) palette.push([0,0,0]);
+
+    const gif = GIFEncoder();
+    for (let i=0;i<n;i++){
+      const data = frame(i);
+      const index = applyPalette(data, palette.slice(0,255), "rgb565");
+      if (!bg) for (let j=0;j<index.length;j++) if (data[j*4+3] < 128) index[j] = 255;
+      gif.writeFrame(index, S, S, {
+        palette: i === 0 ? palette : undefined,
+        delay: DELAY, repeat: 0,
+        transparent: !bg, transparentIndex: 255,
+        dispose: bg ? 1 : 2          // 2 = clear before next frame (no ghost trails)
+      });
+      $("bar").value = (i+1)/n;
+      await new Promise(r => setTimeout(r));
+    }
+    gif.finish();
+
+    const blob = new Blob([gif.bytes()], { type: "image/gif" });
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(blob);
+    const img = new Image(); img.src = lastUrl; img.alt = "Your finished GIF";
+    const a = document.createElement("a");
+    a.href = lastUrl; a.download = "boink.gif";
+    a.textContent = `Download GIF (${Math.round(blob.size/1024)} KB)`;
+    $("result").replaceChildren(img, a);
+    say("Boink! Done.");
+  }catch(err){
+    console.error(err);
+    say("Export failed. Check your connection and try again.");
+  }finally{
+    state.busy = false; $("go").disabled = false; $("bar").hidden = true;
+  }
+}
+$("go").onclick = exportGif;
+
+/* ============================================================
+   14. START
+   Respects "reduce motion" by starting paused.
+   ============================================================ */
+refit();
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
